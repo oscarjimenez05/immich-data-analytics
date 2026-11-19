@@ -4,11 +4,11 @@ services:
     container_name: immich_course_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: course_admin
-      POSTGRES_PASSWORD: secretpassword
-      POSTGRES_DB: immich_analytics
+      POSTGRES_USER: ${TARGET_DB_USER:-course_admin}
+      POSTGRES_PASSWORD: ${TARGET_DB_PASSWORD:-secretpassword}
+      POSTGRES_DB: ${TARGET_DB_NAME:-immich_analytics}
     ports:
-      - "6543:5432"
+      - "${TARGET_DB_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 

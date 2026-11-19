@@ -20,6 +20,7 @@ IMMICH_DB_PORT = os.getenv("IMMICH_DB_PORT", "5432")
 IMMICH_DB_NAME = os.getenv("IMMICH_DB_NAME", "immich")
 IMMICH_DB_USER = os.getenv("IMMICH_DB_USER", "postgres")
 IMMICH_DB_PASSWORD = get_env_or_fail("IMMICH_DB_PASSWORD")
+IMMICH_OWNER_EMAIL = get_env_or_fail("IMMICH_OWNER_EMAIL")
 
 TARGET_DB_HOST = os.getenv("TARGET_DB_HOST", "localhost")
 TARGET_DB_PORT = os.getenv("TARGET_DB_PORT", "6543")
