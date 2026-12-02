@@ -1,6 +1,6 @@
 import psycopg
 from psycopg.rows import dict_row
-from etl.config import IMMICH_SOURCE_URI, TARGET_COURSE_URI, IMMICH_OWNER_EMAIL
+from src.etl.config import IMMICH_SOURCE_URI, TARGET_COURSE_URI, IMMICH_OWNER_EMAIL
 
 def get_source_conn():
     """Read-only connection to production Immich container."""
