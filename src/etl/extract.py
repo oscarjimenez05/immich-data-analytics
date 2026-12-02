@@ -16,6 +16,11 @@ def _table_columns(conn, table_name: str) -> set[str]:
 
 
 def fetch_user_assets(conn) -> list[dict]:
+    """
+    tables: asset <> "user" <> asset_exif
+    desciption: Pulls file specs, timestamps, stack IDs, and EXIF optics/GPS/city metadata for active assets, ordered
+    chronologically for downstream trip clustering.
+    """
     query = """
         SELECT
             a.id AS asset_id,
@@ -54,6 +59,10 @@ def fetch_user_assets(conn) -> list[dict]:
 
 
 def fetch_user_stacks(conn) -> list[dict]:
+    """
+    tables: stack <> asset <> "user"
+    description: Fetches DISTINCT stacks that contain at least one non-deleted asset belonging to user.
+    """
     query = """
         SELECT DISTINCT
             s.id AS stack_id,
@@ -69,6 +78,11 @@ def fetch_user_stacks(conn) -> list[dict]:
 
 
 def fetch_user_people(conn) -> list[dict]:
+    """
+    tables: person <> "user" (+ self-EXISTS subquery)
+    description: Pulls your recognized people and checks EXISTS (... WHERE p2."ownerId" <> p."ownerId") on personGroupId
+    to populate is_shared.
+    """
     person_cols = _table_columns(conn, "person")
     has_group = "personGroupId" in person_cols
     has_id = "id" in person_cols
@@ -126,6 +140,11 @@ def fetch_user_people(conn) -> list[dict]:
 
 
 def fetch_user_faces(conn) -> list[dict]:
+    """
+    tables: asset_face <> asset <> "user" <> person
+    description: Extracts face bounding box coordinates and image dimensions, resolving the person link via
+    personGroupId (v3.2+) or personId (legacy).
+    """
     face_cols = _table_columns(conn, "asset_face")
     person_cols = _table_columns(conn, "person")
 
@@ -166,6 +185,11 @@ def fetch_user_faces(conn) -> list[dict]:
 
 
 def fetch_user_memories(conn) -> dict[str, list[dict]]:
+    """
+    tables: memory <> "user" & memory_asset <> memory <> asset
+    description: Two queries: one for memory metadata (type, JSONB data, memoryAt), and one for the M:N junction ordered
+    by fileCreatedAt ASC so enrich can pick the earliest photo as the cover asset.
+    """
     memories_query = """
         SELECT
             m.id AS memory_id,
@@ -200,6 +224,11 @@ def fetch_user_memories(conn) -> dict[str, list[dict]]:
 
 
 def fetch_user_tags(conn) -> dict[str, list[dict]]:
+    """
+    tables: tag <> "user" <> tag (parent) & tag_asset <> tag <> asset
+    description: Two queries: one resolving hierarchical parent/child tag names, and one pulling the M:N asset-to-tag
+    links.
+    """
     tags_query = """
         SELECT
             t.id AS source_tag_id,
@@ -229,6 +258,11 @@ def fetch_user_tags(conn) -> dict[str, list[dict]]:
 
 
 def fetch_user_ocr(conn) -> list[dict]:
+    """
+    tables: asset_ocr <> asset <> "user"
+    description: Because Immich stores one row per detected text box, this query uses GROUP BY ocr."assetId" with
+    STRING_AGG(ocr.text, E'\n') and AVG("textScore") so each photo's text is analyzed as a single document.
+    """
     ocr_cols = _table_columns(conn, "asset_ocr")
     if not ocr_cols:
         return []
