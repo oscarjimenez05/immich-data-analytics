@@ -87,6 +87,47 @@ def sanitize_coords(lat, lon) -> tuple[float | None, float | None]:
     return round(lat_f, 6), round(lon_f, 6)
 
 
+# Canonical brand aliases (lowercase key -> clean display make)
+MAKE_ALIASES = {
+    "apple": "Apple",
+    "apple computer": "Apple",
+    "eastman kodak": "Kodak",
+    "kodak": "Kodak",
+    "nikon": "Nikon",
+    "sony": "Sony",
+    "canon": "Canon",
+    "fujifilm": "Fujifilm",
+    "fuji": "Fujifilm",
+    "olympus": "Olympus",
+    "om digital solutions": "OM System",
+    "panasonic": "Panasonic",
+    "leica": "Leica",
+    "leica camera": "Leica",
+    "ricoh imaging": "Ricoh",
+    "pentax": "Pentax",
+    "samsung": "Samsung",
+    "google": "Google",
+    "dji": "DJI",
+    "gopro": "GoPro",
+}
+
+_CORP_SUFFIX_RE = re.compile(
+    r"\b(?:computer|company|co|imaging|corporation|corp|inc|incorporated|ltd|limited|gmbh|ag)\b\.?",
+    re.IGNORECASE,
+)
+
+
+def canonicalize_make(raw_make: str | None) -> str | None:
+    cleaned = _clean_str(raw_make, 64)
+    if not cleaned:
+        return None
+    # Strip corporate suffixes and collapse whitespace
+    stripped = " ".join(_CORP_SUFFIX_RE.sub("", cleaned).split()).strip(" ,.-")
+    lookup = stripped.lower()
+    if lookup in MAKE_ALIASES:
+        return MAKE_ALIASES[lookup]
+    return (stripped or cleaned)[:64]
+
 def classify_device_category(make: str, model: str) -> str:
     combined = f"{make} {model}".lower()
     if any(k in combined for k in ("iphone", "pixel", "galaxy", "sm-", "oneplus", "xiaomi", "huawei", "motorola", "oppo")):
@@ -95,7 +136,10 @@ def classify_device_category(make: str, model: str) -> str:
         return "Drone"
     if any(k in combined for k in ("gopro", "insta360", "osmo", "hero")):
         return "Action Camera"
-    if any(k in combined for k in ("sony", "ilce", "canon", "nikon", "kodak", "fujifilm", "olympus", "panasonic", "leica", "lumix", "eos", "z ")):
+    if any(k in combined for k in (
+            "sony", "ilce", "canon", "nikon", "fujifilm", "olympus", "om system",
+            "panasonic", "leica", "lumix", "eos", "kodak", "ricoh", "pentax",)
+    ):
         return "Dedicated Camera"
     if any(k in combined for k in ("ipad", "tablet")):
         return "Tablet"
@@ -104,7 +148,7 @@ def classify_device_category(make: str, model: str) -> str:
 
 def normalize_camera(raw_make: str | None, raw_model: str | None) -> dict | None:
     """Returns a normalized camera dict with deterministic UUID, or None if no EXIF camera."""
-    make = _clean_str(raw_make, 64)
+    make = canonicalize_make(raw_make)
     model = _clean_str(raw_model, 64)
     if not make and not model:
         return None
