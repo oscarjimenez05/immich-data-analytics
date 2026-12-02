@@ -14,7 +14,7 @@ CREATE TABLE stacks (
     stack_id UUID PRIMARY KEY,
     stack_type VARCHAR(32) NOT NULL DEFAULT 'OTHER',
     created_at TIMESTAMPTZ NOT NULL,
-    CHECK (stack_type IN ('MOBILE_EDIT', 'RAW_PLUS_JPEG', 'BURST', 'MANUAL', 'OTHER'));
+    CHECK (stack_type IN ('MOBILE_EDIT', 'RAW_PLUS_JPEG', 'BURST', 'MANUAL', 'OTHER'))
 );
 
 CREATE TABLE cities (
