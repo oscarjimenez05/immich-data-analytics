@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${TARGET_DB_PASSWORD:-secretpassword}
       POSTGRES_DB: ${TARGET_DB_NAME:-immich_analytics}
     ports:
-      - "${TARGET_DB_PORT:-5433}:5432"
+      - "${TARGET_DB_PORT:-6543}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
