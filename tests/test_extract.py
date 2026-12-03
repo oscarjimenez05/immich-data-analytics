@@ -27,11 +27,14 @@ class FakeConn:
 
 
 def test_fetch_user_assets_filters_owner_and_deleted():
-    conn = FakeConn([[{"asset_id": "a1"}]])
+    conn = FakeConn([
+        [{"column_name": "originalMimeType"}],
+        [{"asset_id": "a1"}],
+    ])
     rows = extract.fetch_user_assets(conn)
 
     assert rows == [{"asset_id": "a1"}]
-    sql, params = conn.calls[0]
+    sql, params = conn.calls[1]
     assert 'a."deletedAt" IS NULL' in sql
     assert params == {"owner_email": extract.IMMICH_OWNER_EMAIL}
 

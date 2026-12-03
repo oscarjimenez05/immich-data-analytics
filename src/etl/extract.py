@@ -16,16 +16,19 @@ def _table_columns(conn, table_name: str) -> set[str]:
 
 
 def fetch_user_assets(conn) -> list[dict]:
-    """
-    tables: asset <> "user" <> asset_exif
-    desciption: Pulls file specs, timestamps, stack IDs, and EXIF optics/GPS/city metadata for active assets, ordered
-    chronologically for downstream trip clustering.
-    """
-    query = """
+    asset_cols = _table_columns(conn, "asset")
+    if "originalMimeType" in asset_cols:
+        mime_expr = 'a."originalMimeType" AS original_mime_type'
+    elif "mimeType" in asset_cols:
+        mime_expr = 'a."mimeType" AS original_mime_type'
+    else:
+        mime_expr = "NULL::varchar AS original_mime_type"
+
+    query = f"""
         SELECT
             a.id AS asset_id,
             a."originalFileName" AS original_file_name,
-            a."originalMimeType" AS original_mime_type,
+            {mime_expr},
             a.type AS asset_type,
             a."fileCreatedAt" AS file_created_at,
             a."localDateTime" AS local_date_time,
