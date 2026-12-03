@@ -1,6 +1,11 @@
 import os
+from pathlib import Path
+from dotenv import load_dotenv
 
-# Provide safe defaults before any test imports etl.config
+ROOT_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT_DIR / ".env")
+
+# Only fill in dummy defaults if .env is missing (e.g., CI or fresh clone)
 _TEST_ENV_DEFAULTS = {
     "IMMICH_DB_HOST": "127.0.0.1",
     "IMMICH_DB_PORT": "5432",
