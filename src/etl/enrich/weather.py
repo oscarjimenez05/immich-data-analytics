@@ -143,10 +143,25 @@ def enrich_weather(assets: list[dict], on_progress=None) -> list[dict]:
         batches[(grid_lat, grid_lon, utc_dt.year, utc_dt.month)].append(asset)
 
     observations_by_key: dict[tuple, dict] = {}
+    total_batches = len(batches)
+
+    if on_progress:
+        on_progress(0, max(total_batches, 1), f"Fetching {total_batches} monthly weather grids...")
 
     with httpx.Client(timeout=20.0) as client:
-        for (grid_lat, grid_lon, year, month), group in batches.items():
+        for idx, ((grid_lat, grid_lon, year, month), group) in enumerate(batches.items(), start=1):
             hours_map = _fetch_month_grid(client, grid_lat, grid_lon, year, month, cache)
+
+            if idx % 10 == 0:
+                _save_cache(cache)
+
+            if on_progress:
+                on_progress(
+                    idx,
+                    total_batches,
+                    f"Weather batch {idx}/{total_batches} ({year}-{month:02d} @ {grid_lat},{grid_lon})",
+                )
+
             if not hours_map:
                 continue
 
@@ -172,11 +187,6 @@ def enrich_weather(assets: list[dict], on_progress=None) -> list[dict]:
                         "is_golden_hour": obs["is_golden_hour"],
                     }
                 asset["weather_key"] = w_key
-
-            total_batches = len(batches)
-            for idx, (g_lat, g_lon, year, month) in enumerate(batches, start=1):
-                 if on_progress:
-                     on_progress(idx, total_batches, f"Weather batch {idx}/{total_batches} ({year}-{month:02d} @ {g_lat},{g_lon})")
 
     _save_cache(cache)
     return list(observations_by_key.values())
