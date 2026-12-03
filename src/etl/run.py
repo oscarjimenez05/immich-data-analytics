@@ -7,7 +7,6 @@ from rich.progress import (
     BarColumn,
     MofNCompleteColumn,
     Progress,
-    SpinnerColumn,
     TaskProgressColumn,
     TextColumn,
     TimeElapsedColumn,
@@ -97,7 +96,6 @@ def main():
     console.rule("[bold blue]Immich Analytics ETL Pipeline[/bold blue]")
 
     progress = Progress(
-        SpinnerColumn(),
         TextColumn("[progress.description]{task.description}"),
         BarColumn(bar_width=20),
         MofNCompleteColumn(),
@@ -106,6 +104,7 @@ def main():
         TimeRemainingColumn(),
         console=console,
         expand=True,
+        refresh_per_second=1,
     )
 
     with progress:
