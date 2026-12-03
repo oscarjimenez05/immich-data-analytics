@@ -128,7 +128,7 @@ def enrich_places_and_trips(
     places_by_key: dict[tuple, dict] = {}
     asset_distance: dict = {}
 
-    # 1. Deduplicate coordinates to 3 decimals (~110m) and enrich cities + places
+    # Deduplicate coordinates to 3 decimals (~110m) and enrich cities + places
     with httpx.Client(timeout=15.0) as client:
         for asset in assets:
             lat, lon = asset["latitude"], asset["longitude"]
@@ -173,7 +173,7 @@ def enrich_places_and_trips(
     _save_json(NOMINATIM_CACHE_PATH, nom_cache)
     _save_json(CITY_POP_CACHE_PATH, pop_cache)
 
-    # 2. Spatiotemporal Trip Clustering (breaks trip on >48h gap OR return home)
+    # Spatiotemporal Trip Clustering (breaks trip on >48h gap OR return home)
     trips: list[dict] = []
     sorted_assets = sorted(assets, key=lambda a: a["captured_at"])
 
@@ -232,7 +232,7 @@ def enrich_places_and_trips(
 
     flush_cluster(current_cluster)
 
-    # 3. Optional manual override: assets tagged with 'Trip/<Name>' without a GPS trip
+    # Optional manual override: assets tagged with 'Trip/<Name>' without a GPS trip
     tag_parent_map = {(t["tag_name"], t["tag_source"]): t["parent_category"] for t in tags}
     manual_trip_assets: dict[str, list[dict]] = defaultdict(list)
     assets_by_id = {a["asset_id"]: a for a in assets}
