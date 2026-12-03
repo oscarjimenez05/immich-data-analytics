@@ -1,3 +1,5 @@
+import sys
+sys.stdout.reconfigure(line_buffering=True)
 import argparse
 import time
 from rich.console import Console
@@ -26,7 +28,7 @@ from etl.extract import (
 )
 from etl.load import load_all
 
-console = Console()
+console = Console(width=140, force_terminal=True)
 
 
 def extract_with_progress(progress: Progress) -> dict[str, list[dict]]:
@@ -96,13 +98,14 @@ def main():
 
     progress = Progress(
         SpinnerColumn(),
-        TextColumn("[progress.description]{task.description:<58}"),
-        BarColumn(bar_width=26),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(bar_width=20),
         MofNCompleteColumn(),
         TaskProgressColumn(),
         TimeElapsedColumn(),
         TimeRemainingColumn(),
         console=console,
+        expand=True,
     )
 
     with progress:
@@ -143,21 +146,25 @@ def main():
                     f"{len(data['cameras'])} cameras, {len(data['stacks'])} stacks, {len(data['faces']):,} faces"
                 ),
             )
+            progress.refresh()
 
         def on_geo_progress(current, total, msg):
             is_done = current >= total
             prefix = "[green]2b. Enrich Geo/Trips[/green]" if is_done else "[cyan]2b. Enrich Geo/Trips[/cyan]"
             progress.update(geo_task, completed=current, total=max(total, 1), description=f"{prefix} {msg}")
+            progress.refresh()
 
         def on_weather_progress(current, total, msg):
             is_done = current >= total
             prefix = "[green]2c. Enrich Weather[/green]" if is_done else "[cyan]2c. Enrich Weather[/cyan]"
             progress.update(weather_task, completed=current, total=max(total, 1), description=f"{prefix} {msg}")
+            progress.refresh()
 
         def on_ocr_progress(current, total, msg):
             is_done = current >= total
             prefix = "[green]2d. Enrich OCR[/green]" if is_done else "[cyan]2d. Enrich OCR[/cyan]"
             progress.update(ocr_task, completed=current, total=max(total, 1), description=f"{prefix} {msg}")
+            progress.refresh()
 
         enriched = enrich_all(
             snapshot,
@@ -181,17 +188,20 @@ def main():
                 completed=progress.tasks[weather_task].total,
                 description=f"[green]2c. Enrich Weather[/green] {len(enriched['weather_observations']):,} hourly grid records",
             )
+            progress.refresh()
         if not args.skip_ocr:
             progress.update(
                 ocr_task,
                 completed=progress.tasks[ocr_task].total,
                 description=f"[green]2d. Enrich OCR[/green] {len(enriched['ocr_entities']):,} entities, {len(enriched['asset_ocr_mentions']):,} mentions",
             )
+            progress.refresh()
 
         # Stage 3: Load
         load_task = progress.add_task("[cyan]3/3 Load Postgres[/cyan] Upserting all 15 tables...", total=1)
         counts = load_all(enriched)
         progress.update(load_task, completed=1, description="[green]3/3 Load Postgres[/green] Committed all 15 tables")
+        progress.refresh()
 
     elapsed = time.perf_counter() - t0
 
