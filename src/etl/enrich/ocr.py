@@ -67,12 +67,20 @@ def _extract_entities_from_text(raw_text: str) -> list[tuple[str, str, str]]:
     return results
 
 
-def enrich_ocr(ocr_rows: list[dict], valid_asset_ids: set) -> tuple[list[dict], list[dict]]:
+def enrich_ocr(
+    ocr_rows: list[dict],
+    valid_asset_ids: set,
+    on_progress=None,
+) -> tuple[list[dict], list[dict]]:
     """Builds deduplicated ocr_entities and M:N asset_ocr_mentions."""
     entities_by_key: dict[tuple[str, str], dict] = {}
     mentions: list[dict] = []
+    total_rows = len(ocr_rows)
 
-    for row in ocr_rows:
+    if on_progress:
+        on_progress(0, max(total_rows, 1), "Loading spaCy en_core_web_sm...")
+
+    for idx, row in enumerate(ocr_rows, start=1):
         aid = row["asset_id"]
         if aid not in valid_asset_ids:
             continue
@@ -91,9 +99,16 @@ def enrich_ocr(ocr_rows: list[dict], valid_asset_ids: set) -> tuple[list[dict], 
                 }
             mentions.append({
                 "asset_id": aid,
-                "ocr_entity_key": key,
+                "ocr_key": key,
                 "raw_snippet": snippet,
                 "ocr_confidence": confidence,
             })
+
+        if on_progress and (idx % 25 == 0 or idx == total_rows):
+            on_progress(
+                idx,
+                total_rows,
+                f"OCR: {idx}/{total_rows} docs ({len(entities_by_key)} unique entities)",
+            )
 
     return list(entities_by_key.values()), mentions

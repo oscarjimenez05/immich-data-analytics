@@ -117,6 +117,7 @@ def enrich_places_and_trips(
     assets: list[dict],
     asset_tags: list[dict],
     tags: list[dict],
+    on_progress=None,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """
     Populates cities, places, and trips, and stamps place_key & trip_key onto assets in place.
@@ -128,15 +129,26 @@ def enrich_places_and_trips(
     places_by_key: dict[tuple, dict] = {}
     asset_distance: dict = {}
 
-    # Deduplicate coordinates to 3 decimals (~110m) and enrich cities + places
-    with httpx.Client(timeout=15.0) as client:
-        for asset in assets:
-            lat, lon = asset["latitude"], asset["longitude"]
-            if lat is None or lon is None:
-                continue
+    gps_assets = [a for a in assets if a["latitude"] is not None and a["longitude"] is not None]
+    total_gps = len(gps_assets)
+    api_calls = 0
+    cache_hits = 0
 
+    if on_progress:
+        on_progress(0, max(total_gps, 1), "Starting reverse geocoding...")
+
+    with httpx.Client(timeout=15.0) as client:
+        for idx, asset in enumerate(gps_assets, start=1):
+            lat, lon = asset["latitude"], asset["longitude"]
             dist_km = haversine_km(HOME_LATITUDE, HOME_LONGITUDE, lat, lon)
             asset_distance[asset["asset_id"]] = dist_km
+
+            bucket_key = f"{round(lat, 3):.3f},{round(lon, 3):.3f}"
+            is_cached = bucket_key in nom_cache
+            if is_cached:
+                cache_hits += 1
+            else:
+                api_calls += 1
 
             geo = _lookup_nominatim(client, round(lat, 3), round(lon, 3), nom_cache)
             city_name = (geo.get("city_name") or asset.get("_exif_city") or "Unknown City")[:100]
@@ -170,8 +182,18 @@ def enrich_places_and_trips(
 
             asset["place_key"] = place_key
 
+            if on_progress and (not is_cached or idx % 50 == 0 or idx == total_gps):
+                on_progress(
+                    idx,
+                    total_gps,
+                    f"Geo: {city_name} ({len(places_by_key)} places | {api_calls} API, {cache_hits} cached)",
+                )
+
     _save_json(NOMINATIM_CACHE_PATH, nom_cache)
     _save_json(CITY_POP_CACHE_PATH, pop_cache)
+
+    if on_progress:
+        on_progress(total_gps, max(total_gps, 1), "Clustering spatiotemporal trips...")
 
     # Spatiotemporal Trip Clustering (breaks trip on >48h gap OR return home)
     trips: list[dict] = []

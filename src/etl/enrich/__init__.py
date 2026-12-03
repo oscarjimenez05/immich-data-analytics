@@ -9,13 +9,18 @@ def enrich_all(
     *,
     skip_external_apis: bool = False,
     skip_ocr: bool = False,
+    on_core_done=None,
+    on_geo_progress=None,
+    on_weather_progress=None,
+    on_ocr_progress=None,
 ) -> dict[str, list[dict]]:
     """
     Transforms a raw extract_all() snapshot into schema-ready payloads for all 15 tables.
-    Set skip_external_apis=True for fast dry-runs without hitting Nominatim/Open-Meteo.
     """
     data = enrich_core_entities(snapshot)
     assets = data["assets"]
+    if on_core_done:
+        on_core_done(data)
 
     if skip_external_apis:
         data["cities"] = []
@@ -24,23 +29,22 @@ def enrich_all(
         data["weather_observations"] = []
     else:
         cities, places, trips = enrich_places_and_trips(
-            assets, data["asset_tags"], data["tags"]
+            assets, data["asset_tags"], data["tags"], on_progress=on_geo_progress
         )
         data["cities"] = cities
         data["places"] = places
         data["trips"] = trips
-        data["weather_observations"] = enrich_weather(assets)
+        data["weather_observations"] = enrich_weather(assets, on_progress=on_weather_progress)
 
     if skip_ocr:
         data["ocr_entities"] = []
         data["asset_ocr_mentions"] = []
     else:
         valid_ids = {a["asset_id"] for a in assets}
-        entities, mentions = enrich_ocr(snapshot["ocr"], valid_ids)
+        entities, mentions = enrich_ocr(snapshot["ocr"], valid_ids, on_progress=on_ocr_progress)
         data["ocr_entities"] = entities
         data["asset_ocr_mentions"] = mentions
 
-    # Strip internal _exif_* helper keys before passing to load.py
     for a in assets:
         a.pop("_exif_city", None)
         a.pop("_exif_state", None)

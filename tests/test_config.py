@@ -17,13 +17,16 @@ def test_require_raises_when_missing(monkeypatch):
 
 
 def test_connection_uris_reflect_env(monkeypatch):
-    monkeypatch.setenv("IMMICH_DB_HOST", "10.0.0.5")
-    monkeypatch.setenv("IMMICH_DB_PORT", "5433")
-    monkeypatch.setenv("IMMICH_DB_USER", "reader")
-    monkeypatch.setenv("IMMICH_DB_PASSWORD", "pw123")
-    monkeypatch.setenv("IMMICH_DB_NAME", "immich_prod")
-    monkeypatch.setenv("TARGET_DB_PORT", "6543")
+    with monkeypatch.context() as m:
+        m.setenv("IMMICH_DB_HOST", "10.0.0.5")
+        m.setenv("IMMICH_DB_PORT", "5433")
+        m.setenv("IMMICH_DB_USER", "reader")
+        m.setenv("IMMICH_DB_PASSWORD", "pw123")
+        m.setenv("IMMICH_DB_NAME", "immich_prod")
+        m.setenv("TARGET_DB_PORT", "6543")
 
-    reloaded = importlib.reload(config)
-    assert reloaded.IMMICH_SOURCE_URI == "postgresql://reader:pw123@10.0.0.5:5433/immich_prod"
-    assert reloaded.TARGET_DB_PORT == 6543
+        reloaded = importlib.reload(config)
+        assert reloaded.IMMICH_SOURCE_URI == "postgresql://reader:pw123@10.0.0.5:5433/immich_prod"
+        assert reloaded.TARGET_DB_PORT == 6543
+
+    importlib.reload(config)

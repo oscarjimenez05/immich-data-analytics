@@ -127,7 +127,7 @@ def _fetch_month_grid(
     return {}
 
 
-def enrich_weather(assets: list[dict]) -> list[dict]:
+def enrich_weather(assets: list[dict], on_progress=None) -> list[dict]:
     """
     Fetches deduplicated hourly weather observations and stamps weather_key onto assets.
     """
@@ -172,6 +172,11 @@ def enrich_weather(assets: list[dict]) -> list[dict]:
                         "is_golden_hour": obs["is_golden_hour"],
                     }
                 asset["weather_key"] = w_key
+
+            total_batches = len(batches)
+            for idx, (g_lat, g_lon, year, month) in enumerate(batches, start=1):
+                 if on_progress:
+                     on_progress(idx, total_batches, f"Weather batch {idx}/{total_batches} ({year}-{month:02d} @ {g_lat},{g_lon})")
 
     _save_cache(cache)
     return list(observations_by_key.values())
