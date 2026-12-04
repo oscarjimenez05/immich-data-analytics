@@ -280,4 +280,35 @@ def enrich_places_and_trips(
         for a in group:
             a["trip_key"] = trip_key
 
+    # Inherit place_key / trip_key for un-geotagged photos (e.g., dedicated cameras)
+    # within ±2 hours of a geotagged phone photo
+    geotagged_sorted = [a for a in sorted_assets if a["place_key"] is not None]
+    if geotagged_sorted:
+        import bisect
+
+        geo_times = [a["captured_at"] for a in geotagged_sorted]
+        max_delta = timedelta(hours=2)
+
+        for asset in sorted_assets:
+            if asset["place_key"] is not None:
+                continue
+
+            ts = asset["captured_at"]
+            idx = bisect.bisect_left(geo_times, ts)
+            candidates = []
+            if idx > 0:
+                candidates.append(geotagged_sorted[idx - 1])
+            if idx < len(geotagged_sorted):
+                candidates.append(geotagged_sorted[idx])
+
+            nearest = min(
+                candidates,
+                key=lambda c: abs((c["captured_at"] - ts).total_seconds()),
+                default=None,
+            )
+            if nearest and abs(nearest["captured_at"] - ts) <= max_delta:
+                asset["place_key"] = nearest["place_key"]
+                if asset["trip_key"] is None:
+                    asset["trip_key"] = nearest["trip_key"]
+
     return list(cities_by_key.values()), list(places_by_key.values()), trips
