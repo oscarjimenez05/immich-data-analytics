@@ -17,7 +17,7 @@
 ```powershell
 New-Item -ItemType Directory -Force -Path backups | Out-Null
 docker exec immich_course_db pg_dump -U course_admin -d immich_analytics -Fp -f /tmp/immich_analytics.sql
-docker cp immich_course_db:/tmp/immich_analytics.sql .\backups\immich_analytics_backup.sql
+docker cp immich_course_db:/tmp/immich_analytics.sql ".\backups\immich_analytics_backup_$(Get-Date -Format 'yyyyMMdd_HHmmss').sql"
 docker exec immich_course_db rm /tmp/immich_analytics.sql
 ```
 
