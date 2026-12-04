@@ -33,6 +33,9 @@ WMO_LABELS = {
     99: "Severe Thunderstorm",
 }
 
+GOLDEN_HOUR_WMO_CODES = {0, 1, 2}  # Clear, Mainly Clear, Partly Cloudy
+GOLDEN_HOUR_LABELS = {"Clear", "Mainly Clear", "Partly Cloudy"}
+
 
 def _snap_grid(coord: float) -> float:
     """Rounds to 0.05° (~5.5 km) grid, fitting NUMERIC(5, 2)."""
@@ -106,12 +109,16 @@ def _fetch_month_grid(
             ):
                 hour_dt = datetime.fromisoformat(ts).replace(tzinfo=timezone.utc)
                 sr_dt, ss_dt = sun_by_day.get(ts[:10], (None, None))
+                is_clear_sky = (
+                        code in GOLDEN_HOUR_WMO_CODES
+                        and (precip is None or float(precip) == 0.0)
+                )
                 is_golden = False
-                if sr_dt and abs((hour_dt - sr_dt).total_seconds()) <= 3600:
-                    is_golden = True
-                elif ss_dt and abs((hour_dt - ss_dt).total_seconds()) <= 3600:
-                    is_golden = True
-
+                if is_clear_sky:
+                    if sr_dt and abs((hour_dt - sr_dt).total_seconds()) <= 3600:
+                        is_golden = True
+                    elif ss_dt and abs((hour_dt - ss_dt).total_seconds()) <= 3600:
+                        is_golden = True
                 hours_map[ts] = {
                     "condition_label": WMO_LABELS.get(code, "Other") if code is not None else None,
                     "temp_celsius": round(float(temp), 1) if temp is not None else None,
@@ -175,6 +182,11 @@ def enrich_weather(assets: list[dict], on_progress=None) -> list[dict]:
                     continue
 
                 w_key = (utc_hour, grid_lat, grid_lon)
+                is_golden = (
+                        bool(obs["is_golden_hour"])
+                        and obs["condition_label"] in GOLDEN_HOUR_LABELS
+                        and (obs["precipitation_mm"] or 0.0) == 0.0
+                )
                 if w_key not in observations_by_key:
                     observations_by_key[w_key] = {
                         "weather_key": w_key,
@@ -184,7 +196,7 @@ def enrich_weather(assets: list[dict], on_progress=None) -> list[dict]:
                         "condition_label": obs["condition_label"],
                         "temp_celsius": obs["temp_celsius"],
                         "precipitation_mm": obs["precipitation_mm"],
-                        "is_golden_hour": obs["is_golden_hour"],
+                        "is_golden_hour": is_golden,
                     }
                 asset["weather_key"] = w_key
 
