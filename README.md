@@ -21,3 +21,8 @@ docker cp immich_course_db:/tmp/immich_analytics.sql .\backups\immich_analytics_
 docker exec immich_course_db rm /tmp/immich_analytics.sql
 ```
 
+4. Run queries.
+```powershell
+Get-Content .\src\queries\01_inner_circle.sql | docker exec -i immich_course_db psql -U course_admin -d immich_analytics
+```
+
